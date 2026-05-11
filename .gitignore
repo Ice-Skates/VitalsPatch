@@ -9,3 +9,4 @@ Release/
 *.list
 *.elf
 *.launch
+.metadata/
