@@ -1,0 +1,11 @@
+.metadata/
+Debug/
+Release/
+*.o
+*.d
+*.su
+*.cyclo
+*.map
+*.list
+*.elf
+*.launch

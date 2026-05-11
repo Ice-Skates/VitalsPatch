@@ -1,4 +1,5 @@
 /* USER CODE BEGIN Header */
+
 /**
   ******************************************************************************
   * @file           : main.c
@@ -15,10 +16,18 @@
   *
   ******************************************************************************
   */
+
+
+
+
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 #include "usb_host.h"
+#include "vitals_processing.h"
+#include <stdio.h>
+#include <string.h>
+
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
@@ -50,6 +59,10 @@ SPI_HandleTypeDef hspi1;
 UART_HandleTypeDef huart2;
 
 /* USER CODE BEGIN PV */
+
+uint8_t rx_byte;
+char rx_line[200];
+uint16_t rx_index = 0;
 
 /* USER CODE END PV */
 
@@ -106,6 +119,8 @@ int main(void)
   MX_USART2_UART_Init();
   MX_USB_HOST_Init();
   /* USER CODE BEGIN 2 */
+
+  HAL_UART_Receive_IT(&huart2, &rx_byte, 1);
 
   /* USER CODE END 2 */
 
@@ -404,6 +419,53 @@ static void MX_GPIO_Init(void)
 }
 
 /* USER CODE BEGIN 4 */
+
+void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
+{
+    if (huart->Instance == USART2)
+    {
+        if (rx_byte == '\n')
+        {
+            rx_line[rx_index] = '\0';
+            rx_index = 0;
+
+            int hr, spo2;
+            int temp_i, ax_i, ay_i, az_i, gx_i, gy_i, gz_i;
+            unsigned int checksum, t;
+
+            int parsed = sscanf(rx_line,
+                "VP1,%u,%d,%d,%d,%d,%d,%d,%d,%d,%d,%x",
+                &t, &hr, &spo2, &temp_i,
+                &ax_i, &ay_i, &az_i,
+                &gx_i, &gy_i, &gz_i,
+                &checksum);
+
+            if (parsed == 11)
+            {
+				update_system((uint32_t)t, hr, spo2,
+							  temp_i / 100.0f,
+							  ax_i / 1000.0f,
+							  ay_i / 1000.0f,
+							  az_i / 1000.0f,
+							  gx_i / 100.0f,
+							  gy_i / 100.0f,
+							  gz_i / 100.0f);
+
+			    HAL_GPIO_TogglePin(GPIOD, LD4_Pin);
+            }
+        }
+        else if (rx_index < sizeof(rx_line) - 1)
+        {
+            rx_line[rx_index++] = rx_byte;
+        }
+        else
+        {
+            rx_index = 0;
+        }
+
+        HAL_UART_Receive_IT(&huart2, &rx_byte, 1);
+    }
+}
 
 /* USER CODE END 4 */
 
