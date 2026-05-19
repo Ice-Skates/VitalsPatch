@@ -2,10 +2,11 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <math.h>
+
 #include "main.h"
-
-
 #include "vitals_processing.h"
+
+extern UART_HandleTypeDef huart2;  // ← add this
 
 // ===================== CONFIG =====================
 // make buffers bigger or smaller depending on how often get data, etc.
@@ -165,14 +166,14 @@ void analyze_motion(uint32_t t) {
 void send_to_pi(uint32_t t, float hr, float spo2, float temp,
                 float acc, uint8_t flags)
 {
-    // Replace print with UART transmit if needed
-	printf("%u,%d,%d,%d,%d,%u\n",
-	       (unsigned int)t,
-	       (int)hr,
-	       (int)spo2,
-	       (int)(temp * 10),
-	       (int)(acc * 100),
-	       flags);
+    char buf[64];
+    int len = snprintf(buf, sizeof(buf), "%u,%d,%d,%d,%d,%u\n",
+                       (unsigned int)t,
+                       (int)hr, (int)spo2,
+                       (int)(temp * 10),
+                       (int)(acc * 100),
+                       flags);
+    HAL_UART_Transmit(&huart2, (uint8_t*)buf, len, 100);
 
     if (flags != 0) {
         HAL_GPIO_WritePin(GPIOD, LD5_Pin, GPIO_PIN_SET);   // alert

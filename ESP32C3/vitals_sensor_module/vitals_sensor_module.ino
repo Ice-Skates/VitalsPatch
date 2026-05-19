@@ -71,11 +71,21 @@ class ScanCallbacks : public NimBLEScanCallbacks {
   void onResult(const NimBLEAdvertisedDevice *advertisedDevice) {
     if (advertisedDevice->getAddress().toString() == HM19_ADDRESS) {
       Serial.println("[BLE] HM-19 found. Stopping scan.");
+      delete foundDevice; 
       foundDevice = new NimBLEAdvertisedDevice(*advertisedDevice);
       shouldConnect = true;
       NimBLEDevice::getScan()->stop();
     }
   }
+};
+
+class ClientCallbacks : public NimBLEClientCallbacks {
+    void onConnect(NimBLEClient *client) {
+        Serial.println("[BLE] onConnect fired.");
+    }
+    void onDisconnect(NimBLEClient *client, int reason) {
+        Serial.printf("[BLE] onDisconnect reason: %d\n", reason);
+    }
 };
 
 void mpuWriteReg(uint8_t reg, uint8_t val) {
@@ -190,7 +200,7 @@ void updateVitals() {
 void startBleScan() {
   NimBLEScan *scan = NimBLEDevice::getScan();
   scan->setScanCallbacks(new ScanCallbacks(), false);
-  scan->setActiveScan(false);
+  scan->setActiveScan(true);
   scan->setInterval(100);
   scan->setWindow(50);
   Serial.println("[BLE] Scanning for HM-19...");
@@ -199,12 +209,25 @@ void startBleScan() {
 
 void connectToHM19() {
   shouldConnect = false;
-  NimBLEDevice::getScan()->clearResults();
 
+  while (NimBLEDevice::getScan()->isScanning()) {
+    delay(10);
+  }
+
+  delay(500);
+
+  NimBLEDevice::getScan()->clearResults();
   bleClient = NimBLEDevice::createClient();
   Serial.println("[BLE] Connecting to HM-19...");
+  bleClient->setClientCallbacks(new ClientCallbacks());
 
-  if (!bleClient->connect(foundDevice)) {
+  Serial.printf("[BLE] Address: %s  Type: %d\n",
+    foundDevice->getAddress().toString().c_str(),
+    foundDevice->getAddress().getType());
+
+  NimBLEAddress peerAddr(std::string(HM19_ADDRESS), BLE_ADDR_PUBLIC);
+  if (!bleClient->connect(peerAddr)) {
+  //if (!bleClient->connect(foundDevice)) {
     Serial.println("[BLE] Connect failed.");
     NimBLEDevice::deleteClient(bleClient);
     bleClient = nullptr;
@@ -253,14 +276,18 @@ bool sendPacket(const MotionReading &m, float tempC) {
   int32_t spo2Out = spo2Valid ? spo2 : -1;
 
   char packet[180];
-  snprintf(packet, sizeof(packet),
-           "VP1,%lu,%ld,%ld,%.2f,%.3f,%.3f,%.3f,%.2f,%.2f,%.2f,00",
-           (unsigned long)millis(),
-           (long)hrOut,
-           (long)spo2Out,
-           tempC,
-           m.ax, m.ay, m.az,
-           m.gx, m.gy, m.gz);
+snprintf(packet, sizeof(packet),
+         "VP1,%lu,%ld,%ld,%d,%d,%d,%d,%d,%d,%d,00",
+         (unsigned long)millis(),
+         (long)hrOut,
+         (long)spo2Out,
+         (int)(tempC * 100),
+         (int)(m.ax * 1000),
+         (int)(m.ay * 1000),
+         (int)(m.az * 1000),
+         (int)(m.gx * 100),
+         (int)(m.gy * 100),
+         (int)(m.gz * 100));
 
   uint8_t checksum = checksumBeforeLastComma(packet);
   char checksumText[5];
@@ -321,7 +348,7 @@ void setup() {
 
 void loop() {
   if (shouldConnect && !connected) {
-    delay(500);
+    delay(2000);
     connectToHM19();
   }
 

@@ -128,9 +128,21 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-    /* USER CODE END WHILE */
-    MX_USB_HOST_Process();
+	  uint8_t msg[] = "hello\n";
+	  HAL_UART_Transmit(&huart2, msg, sizeof(msg) - 1, 100);
 
+	  HAL_GPIO_TogglePin(GPIOD, LD3_Pin);
+	  HAL_Delay(1000);
+
+	  MX_USB_HOST_Process();
+
+    /* USER CODE END WHILE */
+//		HAL_GPIO_TogglePin(GPIOD, LD3_Pin);
+//		HAL_Delay(500);
+//
+//
+//
+//		MX_USB_HOST_Process();
     /* USER CODE BEGIN 3 */
   }
   /* USER CODE END 3 */
@@ -420,7 +432,7 @@ static void MX_GPIO_Init(void)
 
 /* USER CODE BEGIN 4 */
 
-void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
+/*void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 {
     if (huart->Instance == USART2)
     {
@@ -451,7 +463,7 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 							  gy_i / 100.0f,
 							  gz_i / 100.0f);
 
-			    HAL_GPIO_TogglePin(GPIOD, LD4_Pin);
+			    HAL_GPIO_TogglePin(GPIOD, LD6_Pin);
             }
         }
         else if (rx_index < sizeof(rx_line) - 1)
@@ -463,6 +475,15 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
             rx_index = 0;
         }
 
+        HAL_UART_Receive_IT(&huart2, &rx_byte, 1);
+    }
+} */
+
+void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
+{
+    if (huart->Instance == USART2)
+    {
+        HAL_GPIO_TogglePin(GPIOD, LD6_Pin);  // toggles on ANY byte received
         HAL_UART_Receive_IT(&huart2, &rx_byte, 1);
     }
 }
